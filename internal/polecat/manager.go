@@ -236,6 +236,12 @@ func (m *Manager) AddWithOptions(name string, opts AddOptions) (*Polecat, error)
 		return nil, fmt.Errorf("creating worktree: %w", err)
 	}
 
+	// Trust mise config in the new worktree (non-fatal: mise may not be installed)
+	// This prevents gt commands from failing with mise trust errors.
+	miseCmd := exec.Command("mise", "trust")
+	miseCmd.Dir = polecatPath
+	_ = miseCmd.Run() // Ignore errors - mise may not be installed or no mise.toml
+
 	// NOTE: We intentionally do NOT write to CLAUDE.md here.
 	// Gas Town context is injected ephemerally via SessionStart hook (gt prime).
 	// Writing to CLAUDE.md would overwrite project instructions and could leak
@@ -471,6 +477,12 @@ func (m *Manager) RepairWorktreeWithOptions(name string, force bool, opts AddOpt
 	if err := repoGit.WorktreeAddFromRef(polecatPath, branchName, startPoint); err != nil {
 		return nil, fmt.Errorf("creating fresh worktree from %s: %w", startPoint, err)
 	}
+
+	// Trust mise config in the new worktree (non-fatal: mise may not be installed)
+	// This prevents gt commands from failing with mise trust errors.
+	miseCmd := exec.Command("mise", "trust")
+	miseCmd.Dir = polecatPath
+	_ = miseCmd.Run() // Ignore errors - mise may not be installed or no mise.toml
 
 	// NOTE: We intentionally do NOT write to CLAUDE.md here.
 	// Gas Town context is injected ephemerally via SessionStart hook (gt prime).
