@@ -322,6 +322,13 @@ func (m *Manager) AddWithOptions(name string, opts AddOptions) (*Polecat, error)
 		fmt.Printf("Warning: could not copy overlay files: %v\n", err)
 	}
 
+	// Trust mise in the worktree to prevent trust prompt blocking session starts.
+	// This handles rigs that use mise for tool version management.
+	if err := trustMise(clonePath); err != nil {
+		// Non-fatal - polecat can still work, user may need to manually trust
+		fmt.Printf("Warning: could not trust mise: %v\n", err)
+	}
+
 	// NOTE: Slash commands (.claude/commands/) are provisioned at town level by gt install.
 	// All agents inherit them via Claude's directory traversal - no per-workspace copies needed.
 
@@ -591,6 +598,11 @@ func (m *Manager) RepairWorktreeWithOptions(name string, force bool, opts AddOpt
 		fmt.Printf("Warning: could not copy overlay files: %v\n", err)
 	}
 
+	// Trust mise in the worktree to prevent trust prompt blocking session starts.
+	if err := trustMise(newClonePath); err != nil {
+		fmt.Printf("Warning: could not trust mise: %v\n", err)
+	}
+
 	// NOTE: Slash commands inherited from town level - no per-workspace copies needed.
 
 	// Create or reopen agent bead for ZFC compliance
@@ -841,6 +853,26 @@ func (m *Manager) loadFromBeads(name string) (*Polecat, error) {
 func (m *Manager) setupSharedBeads(clonePath string) error {
 	townRoot := filepath.Dir(m.rig.Path)
 	return beads.SetupRedirect(townRoot, clonePath)
+}
+
+// trustMise runs "mise trust" in the given directory to prevent the mise trust prompt
+// from blocking non-interactive polecat session starts. This is non-fatal - if mise
+// is not installed or trust fails, the polecat can still work (user may need to
+// manually trust or mise may not be in use).
+func trustMise(clonePath string) error {
+	// Check if mise is installed
+	if _, err := exec.LookPath("mise"); err != nil {
+		// mise not installed - silently skip
+		return nil
+	}
+
+	// Run mise trust in the clone directory
+	cmd := exec.Command("mise", "trust")
+	cmd.Dir = clonePath
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("mise trust failed: %w", err)
+	}
+	return nil
 }
 
 // CleanupStaleBranches removes orphaned polecat branches that are no longer in use.
