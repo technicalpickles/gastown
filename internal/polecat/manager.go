@@ -165,14 +165,26 @@ func (m *Manager) checkCleanupStatus(name string, status CleanupStatus, force bo
 }
 
 // repoBase returns the git directory and Git object to use for worktree operations.
-// Prefers the shared bare repo (.repo.git) if it exists, otherwise falls back to mayor/rig.
+// Prefers the shared bare repo (.repo.git) if it exists and is valid, otherwise falls back to mayor/rig.
 // The bare repo architecture allows all worktrees (refinery, polecats) to share branch visibility.
 func (m *Manager) repoBase() (*git.Git, error) {
+	// Determine the default branch for ref validation
+	defaultBranch := "main"
+	if rigCfg, err := rig.LoadRigConfig(m.rig.Path); err == nil && rigCfg.DefaultBranch != "" {
+		defaultBranch = rigCfg.DefaultBranch
+	}
+	startPoint := fmt.Sprintf("origin/%s", defaultBranch)
+
 	// First check for shared bare repo (new architecture)
 	bareRepoPath := filepath.Join(m.rig.Path, ".repo.git")
 	if info, err := os.Stat(bareRepoPath); err == nil && info.IsDir() {
-		// Bare repo exists - use it
-		return git.NewGitWithDir(bareRepoPath, ""), nil
+		// Bare repo directory exists - verify it's a valid git repo with required refs
+		bareGit := git.NewGitWithDir(bareRepoPath, "")
+		if bareGit.IsRepo() && bareGit.RefExists(startPoint) {
+			return bareGit, nil
+		}
+		// Bare repo exists but is invalid or missing refs - fall through to mayor/rig
+		// This handles malformed .repo.git directories that would cause "invalid reference" errors
 	}
 
 	// Fall back to mayor/rig (legacy architecture)

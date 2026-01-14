@@ -242,6 +242,32 @@ func TestRev(t *testing.T) {
 	}
 }
 
+func TestRefExists(t *testing.T) {
+	dir := initTestRepo(t)
+	g := NewGit(dir)
+
+	// HEAD should exist
+	if !g.RefExists("HEAD") {
+		t.Error("expected HEAD to exist")
+	}
+
+	// Current branch should exist
+	branch, _ := g.CurrentBranch()
+	if !g.RefExists(branch) {
+		t.Errorf("expected branch %q to exist", branch)
+	}
+
+	// Non-existent ref should not exist
+	if g.RefExists("nonexistent-branch-12345") {
+		t.Error("expected nonexistent-branch-12345 to not exist")
+	}
+
+	// Non-existent remote ref should not exist
+	if g.RefExists("origin/main") {
+		t.Error("expected origin/main to not exist (no remote configured)")
+	}
+}
+
 func TestFetchBranch(t *testing.T) {
 	// Create a "remote" repo
 	remoteDir := t.TempDir()
